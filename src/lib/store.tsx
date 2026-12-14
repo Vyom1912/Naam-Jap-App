@@ -1,10 +1,8 @@
-import Storage from 'expo-sqlite/kv-store';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { dayKey } from './dates';
+import { readSaved, writeSaved } from './storage';
 import { AppData, Mantra, MantraInput, Settings } from './types';
-
-const KEY = 'naamjap:data:v1';
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'dark',
@@ -19,6 +17,11 @@ export const DEFAULT_SETTINGS: Settings = {
   shake: false,
   sort: 'manual',
   reminder: { enabled: false, hour: 6, minute: 0 },
+  onboarded: false,
+  lastSeenVersion: '',
+  lastBackupAt: 0,
+  backupNudgeAt: 0,
+  reviewAsked: false,
 };
 
 /** Fills in settings added in later versions so old saves and backups keep working. */
@@ -27,6 +30,8 @@ export function normalize(parsed: Partial<AppData>): AppData {
     mantras: parsed.mantras ?? [],
     settings: {
       ...DEFAULT_SETTINGS,
+      // Saves from before the welcome screen existed belong to people who already use the app.
+      onboarded: true,
       ...parsed.settings,
       reminder: { ...DEFAULT_SETTINGS.reminder, ...parsed.settings?.reminder },
     },
@@ -81,7 +86,7 @@ function seed(): Mantra[] {
 
 function load(): AppData {
   try {
-    const raw = Storage.getItemSync(KEY);
+    const raw = readSaved();
     if (raw) {
       return normalize(JSON.parse(raw) as Partial<AppData>);
     }
@@ -91,10 +96,17 @@ function load(): AppData {
   return { mantras: seed(), settings: DEFAULT_SETTINGS };
 }
 
+export interface Removed {
+  mantra: Mantra;
+  index: number;
+}
+
 interface Store extends AppData {
   addMantra: (input: MantraInput) => string;
   updateMantra: (id: string, patch: Partial<MantraInput>) => void;
-  deleteMantra: (id: string) => void;
+  /** Removes a jaap and returns what is needed to undo it. */
+  deleteMantra: (id: string) => Removed | null;
+  restoreMantra: (removed: Removed) => void;
   /** delta = +1 for a chant, -1 for undo. */
   count: (id: string, delta: 1 | -1) => void;
   resetRound: (id: string) => void;
@@ -111,7 +123,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const persist = useCallback(() => {
     try {
-      Storage.setItemSync(KEY, JSON.stringify(latest.current));
+      writeSaved(JSON.stringify(latest.current));
     } catch {
       // Storage full or unavailable; keep running with in-memory state.
     }
@@ -144,7 +156,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return m.id;
       },
       updateMantra: (id, patch) => mapMantra(id, (m) => applyEdit(m, patch)),
-      deleteMantra: (id) => setData((d) => ({ ...d, mantras: d.mantras.filter((m) => m.id !== id) })),
+      deleteMantra: (id) => {
+        const index = data.mantras.findIndex((m) => m.id === id);
+        if (index < 0) return null;
+        setData((d) => ({ ...d, mantras: d.mantras.filter((m) => m.id !== id) }));
+        return { mantra: data.mantras[index], index };
+      },
+      restoreMantra: ({ mantra, index }) =>
+        setData((d) => {
+          if (d.mantras.some((m) => m.id === mantra.id)) return d;
+          const mantras = [...d.mantras];
+          mantras.splice(Math.min(index, mantras.length), 0, mantra);
+          return { ...d, mantras };
+        }),
       count: (id, delta) =>
         mapMantra(id, (m) => {
           if (delta < 0 && m.count === 0) return m;
@@ -160,7 +184,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }),
       resetRound: (id) => mapMantra(id, (m) => ({ ...m, count: 0 })),
       updateSettings: (patch) => setData((d) => ({ ...d, settings: { ...d.settings, ...patch } })),
-      resetAll: () => setData((d) => ({ mantras: [], settings: { ...DEFAULT_SETTINGS, language: d.settings.language } })),
+      resetAll: () =>
+        setData((d) => ({
+          mantras: [],
+          settings: { ...DEFAULT_SETTINGS, language: d.settings.language, onboarded: true, lastSeenVersion: d.settings.lastSeenVersion },
+        })),
       replaceData: (next) => setData(next),
     }),
     [data],

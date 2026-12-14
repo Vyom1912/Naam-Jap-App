@@ -1,4 +1,5 @@
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { ComponentProps, ReactNode, useEffect, useState } from 'react';
 import { Animated, Dimensions, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -66,7 +67,7 @@ export function SheetTab({ onPress }: { onPress: () => void }) {
 
 type IconSpec =
   | { set?: 'ion'; name: ComponentProps<typeof Ionicons>['name'] }
-  | { set: 'mci'; name: ComponentProps<typeof MaterialCommunityIcons>['name'] };
+  | { set: 'mi'; name: ComponentProps<typeof MaterialIcons>['name'] };
 
 /** One row in a sheet or settings list: icon, label, optional switch. */
 export function SheetRow({
@@ -98,8 +99,8 @@ export function SheetRow({
       onPress={disabled ? undefined : onPress ?? toggle}
       style={({ pressed }) => [styles.row, { opacity: disabled ? 0.45 : pressed ? 0.6 : 1 }]}
     >
-      {icon.set === 'mci' ? (
-        <MaterialCommunityIcons name={icon.name} size={22} color={color} />
+      {icon.set === 'mi' ? (
+        <MaterialIcons name={icon.name} size={22} color={color} />
       ) : (
         <Ionicons name={icon.name} size={21} color={color} />
       )}

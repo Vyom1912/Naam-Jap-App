@@ -1,14 +1,19 @@
-import { Ionicons, MaterialIcons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { Redirect, router, useFocusEffect } from 'expo-router';
+import * as StoreReview from 'expo-store-review';
+import { useCallback, useState } from 'react';
 import { FlatList, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomSheet, SheetRow } from '@/components/BottomSheet';
 import { useDialog } from '@/components/Dialog';
 import { RollingNumber } from '@/components/RollingNumber';
 import { Header, HeaderIcon } from '@/components/Header';
+import { useSnackbar } from '@/components/Snackbar';
 import { SwipeRow } from '@/components/SwipeRow';
+import { exportBackup } from '@/lib/backup';
 import { dayKey, fmt } from '@/lib/dates';
 import { TKey, useT } from '@/lib/i18n';
 import { combine, currentStreak } from '@/lib/stats';
@@ -31,18 +36,61 @@ function sorted(list: Mantra[], mode: SortMode): Mantra[] {
   return out;
 }
 
+const DAY = 24 * 60 * 60 * 1000;
+/** Only one gentle prompt (what's new or rating) per app launch. */
+let promptedThisLaunch = false;
+
 export default function Home() {
   const { mantras, settings, updateSettings } = useStore();
   const c = useTheme();
   const t = useT();
+  const ask = useDialog();
   const insets = useSafeAreaInsets();
   const [sortOpen, setSortOpen] = useState(false);
+  const [now] = useState(() => Date.now());
   const daily = combine(mantras.map((m) => m.history));
+  const practiceDays = Object.values(daily).filter((v) => v > 0).length;
+
+  // Coming back to the list (never while chanting): what's new after an update, else maybe a rating request.
+  useFocusEffect(
+    useCallback(() => {
+      if (!settings.onboarded || promptedThisLaunch) return;
+      const version = Constants.expoConfig?.version ?? '';
+      if (version && settings.lastSeenVersion !== version) {
+        promptedThisLaunch = true;
+        updateSettings({ lastSeenVersion: version });
+        ask({ title: t('whatsNew.title'), message: t('whatsNew.body'), cancelText: null });
+      } else if (!settings.reviewAsked && practiceDays >= 7 && Platform.OS !== 'web') {
+        promptedThisLaunch = true;
+        updateSettings({ reviewAsked: true });
+        StoreReview.isAvailableAsync()
+          .then((ok) => (ok ? StoreReview.requestReview() : undefined))
+          .catch(() => {});
+      }
+    }, [settings.onboarded, settings.lastSeenVersion, settings.reviewAsked, practiceDays, updateSettings, ask, t]),
+  );
+
+  if (!settings.onboarded) return <Redirect href="/welcome" />;
+
+  // Remind about backups once a month after counting has started (all data lives on this phone only).
+  const firstUse = Math.min(now, ...mantras.map((m) => m.createdAt));
+  const lastTouch = Math.max(settings.lastBackupAt, settings.backupNudgeAt, firstUse);
+  const showBackupNudge = mantras.some((m) => m.total > 0) && now - lastTouch > 30 * DAY;
+  const onBackup = async () => {
+    try {
+      await exportBackup({ mantras, settings }, t('settings.export'));
+      updateSettings({ lastBackupAt: Date.now() });
+    } catch (e) {
+      ask({ title: t('settings.export'), message: String(e), cancelText: null });
+    }
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <Header
         title="Naam Jap"
+        brand
+        onBrandPress={() => router.push('/about')}
         left={<HeaderIcon name="settings-outline" label="Settings" onPress={() => router.push('/settings')} />}
         right={
           <HeaderIcon name="swap-vertical" label={t('home.sort')} text={t('home.sort')} onPress={() => setSortOpen(true)} />
@@ -55,13 +103,34 @@ export default function Home() {
         contentContainerStyle={{ paddingHorizontal: 6, paddingBottom: insets.bottom + 100, gap: 6 }}
         ListHeaderComponent={
           mantras.length > 0 ? (
-            <Pressable onPress={() => router.push('/history')} style={styles.summary}>
-              <Ionicons name="stats-chart" size={13} color={c.muted} />
-              <Text style={{ color: c.muted, fontSize: 12 }}>
-                {t('home.summary', { today: fmt(daily[dayKey()] ?? 0), streak: currentStreak(daily) })}
-              </Text>
-              <Ionicons name="chevron-forward" size={13} color={c.muted} />
-            </Pressable>
+            <View>
+              {showBackupNudge && (
+                <View style={[styles.nudge, { backgroundColor: c.card, borderColor: c.border }]}>
+                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                    <Ionicons name="cloud-download-outline" size={22} color={c.text} />
+                    <View style={{ flex: 1, gap: 3 }}>
+                      <Text style={{ color: c.text, fontSize: 15, fontWeight: '500' }}>{t('backup.nudgeTitle')}</Text>
+                      <Text style={{ color: c.muted, fontSize: 13, lineHeight: 18 }}>{t('backup.nudgeBody')}</Text>
+                    </View>
+                  </View>
+                  <View style={styles.nudgeActions}>
+                    <Pressable hitSlop={6} onPress={() => updateSettings({ backupNudgeAt: Date.now() })}>
+                      <Text style={[styles.nudgeBtn, { color: c.muted }]}>{t('common.later').toUpperCase()}</Text>
+                    </Pressable>
+                    <Pressable hitSlop={6} onPress={onBackup}>
+                      <Text style={[styles.nudgeBtn, { color: c.text }]}>{t('backup.now').toUpperCase()}</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              )}
+              <Pressable onPress={() => router.push('/history')} style={styles.summary}>
+                <Ionicons name="stats-chart" size={13} color={c.muted} />
+                <Text style={{ color: c.muted, fontSize: 12 }}>
+                  {t('home.summary', { today: fmt(daily[dayKey()] ?? 0), streak: currentStreak(daily) })}
+                </Text>
+                <Ionicons name="chevron-forward" size={13} color={c.muted} />
+              </Pressable>
+            </View>
           ) : undefined
         }
         renderItem={({ item }) => <CounterCard m={item} />}
@@ -106,10 +175,13 @@ export default function Home() {
 }
 
 function CounterCard({ m }: { m: Mantra }) {
-  const { settings, count, resetRound, deleteMantra } = useStore();
+  const { settings, count, resetRound, deleteMantra, restoreMantra } = useStore();
   const c = useTheme();
   const t = useT();
   const ask = useDialog();
+  const snack = useSnackbar();
+  const today = m.history[dayKey()] ?? 0;
+  const goalDone = !!m.dailyGoal && today >= m.dailyGoal;
 
   const step = (delta: 1 | -1) => {
     if (delta < 0 && m.count === 0) return;
@@ -147,7 +219,14 @@ function CounterCard({ m }: { m: Mantra }) {
           color: '#FFFFFF',
           background: c.danger,
           onPress: async () => {
-            if (await ask({ message: t('confirm.delete', { name: m.name }) })) deleteMantra(m.id);
+            if (!(await ask({ message: t('confirm.delete', { name: m.name }) }))) return;
+            const removed = deleteMantra(m.id);
+            if (removed) {
+              snack({
+                message: t('undo.deleted', { name: m.name }),
+                action: { label: t('common.undo'), onPress: () => restoreMantra(removed) },
+              });
+            }
           },
         },
       ]}
@@ -164,9 +243,19 @@ function CounterCard({ m }: { m: Mantra }) {
           <StepButton label="−1" onPress={() => step(-1)} />
           <View style={styles.cardCenter}>
             <RollingNumber value={m.count} fontSize={32} color={c.text} fontWeight="400" />
-            <Text style={{ color: c.faint, fontSize: 11 }} numberOfLines={1}>
+            <Text style={{ color: c.faint, fontSize: 11 }} numberOfLines={1} maxFontSizeMultiplier={1.4}>
               {sub}
             </Text>
+            {!!m.dailyGoal && (
+              <Text
+                style={{ color: goalDone ? m.color : c.muted, fontSize: 11, marginTop: 1 }}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.4}
+              >
+                {goalDone ? '✓ ' : ''}
+                {t('home.today', { n: fmt(today), goal: fmt(m.dailyGoal) })}
+              </Text>
+            )}
           </View>
           <StepButton label="+1" onPress={() => step(1)} />
         </View>
@@ -206,6 +295,9 @@ function StepButton({ label, onPress }: { label: string; onPress: () => void }) 
 
 const styles = StyleSheet.create({
   summary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 8 },
+  nudge: { borderRadius: 6, borderWidth: StyleSheet.hairlineWidth, padding: 14, marginTop: 6, gap: 8 },
+  nudgeActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 22, paddingTop: 2 },
+  nudgeBtn: { fontSize: 13, fontWeight: '600', letterSpacing: 0.5 },
   card: { paddingTop: 10, paddingBottom: 8, paddingHorizontal: 8, borderRadius: 4, overflow: 'hidden' },
   cardTitle: { textAlign: 'center', fontSize: 13, marginBottom: 6, opacity: 0.9 },
   cardRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },

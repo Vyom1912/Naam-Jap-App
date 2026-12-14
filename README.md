@@ -22,6 +22,9 @@ Built with Expo SDK 58 (React Native + TypeScript). All data stays on the device
 - Backup to a file (share to Drive, WhatsApp, email) and restore from it
 - English, हिन्दी, ગુજરાતી, मराठी interface
 - Light / dark / system theme, keep-screen-on, mantra text size, show/hide text
+- Daily goal per jaap, time and count for each sitting
+- Lock mode (ignores back button and stray taps) and dim / pocket mode (all-black, keeps counting)
+- Undo after delete, monthly backup reminder, first-launch welcome, "What's new" after updates, one-time rating request
 
 ## Run it on your phone (quickest: Expo Go)
 
@@ -45,11 +48,25 @@ npx eas-cli@latest build --platform android --profile preview
 
 When the cloud build finishes (about 10–15 minutes) you get a link: open it on the phone and install the APK.
 
+**Smallest APK:** `--profile preview-64` builds for 64-bit phones only (almost every phone from 2019 on). `preview` also covers older 32-bit phones.
+
+**Updating an older test build:** the app now saves to a file instead of SQLite. Before installing the new APK over an old test build, use **Settings → Export backup**, then **Import backup** after updating.
+
+### Why the APK is small now
+- Only real-phone CPU types are included (`arm64-v8a`, `armeabi-v7a`); emulator-only `x86` builds are dropped.
+- Release builds are shrunk with R8 (`enableMinifyInReleaseBuilds`, `enableShrinkResourcesInReleaseBuilds`).
+- The APK profiles also compress native libraries and the JS bundle (see `app.config.js`).
+- Only the two icon fonts in use are bundled (import `@expo/vector-icons/Ionicons`, never `from '@expo/vector-icons'`).
+- No SQLite: data is one JSON file (`src/lib/storage.ts`).
+
+Play Store builds (AAB) are split per phone by Google, so store downloads are smaller still.
+
 ## Publish to the stores
 
 1. Change `ios.bundleIdentifier` and `android.package` in `app.json` (currently `com.naamjap.app`) to an ID you own.
-2. Replace the icons in `assets/` with your own artwork.
-3. Put your support email in `src/lib/config.ts` (`SUPPORT_EMAIL`) so it shows on the App info screen.
+2. Icons are already set: the saffron ॐ-and-mala logo in `assets/` covers the app icon, Android adaptive and themed icons, splash, notification icon and favicon. To change the design, edit `scripts/make-icons.js` and run `npm i -D puppeteer-core` then `node scripts/make-icons.js assets preview` (it renders with your installed Chrome and writes a preview sheet to `preview/`).
+3. Put your support email and privacy-policy link in `src/lib/config.ts` (`SUPPORT_EMAIL`, `PRIVACY_URL`). A ready policy is in `docs/privacy-policy.md` (publish it with GitHub Pages).
+   Store texts, Data safety answers and the 1024×500 feature graphic are in `docs/store-listing.md` and `store/`.
 4. `npx eas-cli@latest build --platform android --profile production` (AAB for Play Store) and
    `--platform ios` (needs an Apple Developer account).
 5. `npx eas-cli@latest submit` to upload to the stores.
@@ -72,7 +89,9 @@ src/app/edit.tsx          add / edit / delete a jaap
 src/app/library.tsx       ready-made mantras and stotras
 src/app/history.tsx       stats, 7-day chart, calendar heat-map
 src/app/settings.tsx      theme, language, sound, reminder, backup
-src/lib/store.tsx         state + offline persistence (expo-sqlite kv-store)
+src/app/welcome.tsx       first launch: language + how to count
+src/lib/store.tsx         state + offline persistence
+src/lib/storage.ts        save file (crash-safe write); storage.web.ts for the web preview
 src/lib/i18n.ts           translations
 src/lib/library.ts        library texts
 src/lib/stats.ts          streaks and totals

@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DialogProvider } from '@/components/Dialog';
+import { SnackbarProvider } from '@/components/Snackbar';
 import '@/lib/reminders';
 import { StoreProvider } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
@@ -18,8 +19,12 @@ function ThemedStack() {
 
   return (
     <DialogProvider>
-      <StatusBar style={c.dark ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: 'slide_from_right' }} />
+      <SnackbarProvider>
+        <StatusBar style={c.dark ? 'light' : 'dark'} />
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: 'slide_from_right' }}>
+          <Stack.Screen name="welcome" options={{ animation: 'fade', gestureEnabled: false }} />
+        </Stack>
+      </SnackbarProvider>
     </DialogProvider>
   );
 }

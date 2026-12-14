@@ -20,7 +20,7 @@ export async function exportBackup(data: AppData, dialogTitle: string) {
   const file = new File(Paths.cache, `naam-jap-backup-${dayKey()}.json`);
   if (file.exists) file.delete();
   file.create();
-  file.write(JSON.stringify(payload, null, 2));
+  file.writeSync(JSON.stringify(payload, null, 2));
   await Sharing.shareAsync(file.uri, { mimeType: 'application/json', UTI: 'public.json', dialogTitle });
 }
 

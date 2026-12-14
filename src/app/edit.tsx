@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
@@ -24,6 +24,7 @@ export default function Edit() {
   const [value, setValue] = useState(String(existing?.count ?? 0));
   const [target, setTarget] = useState(String(existing?.target ?? 0));
   const [malaSize, setMalaSize] = useState(String(existing?.malaSize ?? 108));
+  const [dailyGoal, setDailyGoal] = useState(String(existing?.dailyGoal ?? 0));
   const [text, setText] = useState(existing?.text ?? '');
   const [color, setColor] = useState(existing?.color ?? MANTRA_COLORS[mantras.length % MANTRA_COLORS.length]);
 
@@ -44,6 +45,7 @@ export default function Edit() {
       count: num(value),
       target: num(target) || null,
       malaSize: num(malaSize) || 108,
+      dailyGoal: num(dailyGoal) || null,
       color,
     };
     if (existing) {
@@ -89,6 +91,12 @@ export default function Edit() {
             <Field label={t('edit.targetOpt')} value={target} onChangeText={digits(setTarget)} keyboardType="number-pad" />
             <Text style={[styles.help, { color: c.muted }]}>{t('edit.targetHelp')}</Text>
             <Presets values={[108, 1008, 1728, 11000]} selected={target} onSelect={setTarget} />
+          </View>
+
+          <View style={{ gap: 6 }}>
+            <Field label={t('edit.dailyGoal')} value={dailyGoal} onChangeText={digits(setDailyGoal)} keyboardType="number-pad" />
+            <Text style={[styles.help, { color: c.muted }]}>{t('edit.dailyGoalHelp')}</Text>
+            <Presets values={[108, 1080, 1728, 10000]} selected={dailyGoal} onSelect={setDailyGoal} />
           </View>
 
           <View style={{ gap: 6 }}>

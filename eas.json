@@ -6,8 +6,18 @@
   "build": {
     "preview": {
       "distribution": "internal",
+      "env": {
+        "NAAMJAP_APK": "1"
+      },
       "android": {
         "buildType": "apk"
+      }
+    },
+    "preview-64": {
+      "extends": "preview",
+      "env": {
+        "NAAMJAP_APK": "1",
+        "NAAMJAP_ARCHS": "arm64-v8a"
       }
     },
     "production": {

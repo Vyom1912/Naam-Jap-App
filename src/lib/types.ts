@@ -21,6 +21,8 @@ export interface Mantra {
   createdAt: number;
   /** Last time this jaap was counted (ms). */
   lastUsed?: number;
+  /** Chants to do every day. null/undefined = no daily goal. */
+  dailyGoal?: number | null;
 }
 
 export type SortMode = 'manual' | 'recent' | 'name' | 'count';
@@ -44,6 +46,16 @@ export interface Settings {
   shake: boolean;
   sort: SortMode;
   reminder: Reminder;
+  /** First-run welcome (language + gestures) has been completed. */
+  onboarded: boolean;
+  /** App version whose "What's new" note was last shown. */
+  lastSeenVersion: string;
+  /** When a backup was last exported (ms), or 0. */
+  lastBackupAt: number;
+  /** When the backup reminder was last shown or snoozed (ms), or 0. */
+  backupNudgeAt: number;
+  /** The store rating prompt has already been requested once. */
+  reviewAsked: boolean;
 }
 
 export interface AppData {
@@ -51,7 +63,7 @@ export interface AppData {
   settings: Settings;
 }
 
-export type MantraInput = Pick<Mantra, 'name' | 'text' | 'target' | 'malaSize' | 'color'> & {
+export type MantraInput = Pick<Mantra, 'name' | 'text' | 'target' | 'malaSize' | 'color' | 'dailyGoal'> & {
   /** Starting / corrected value of the current round. */
   count?: number;
 };

@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -62,6 +62,7 @@ export default function Settings() {
   const onExport = async () => {
     try {
       await exportBackup({ mantras, settings }, t('settings.export'));
+      updateSettings({ lastBackupAt: Date.now() });
     } catch (e) {
       ask({ title: t('settings.export'), message: String(e), cancelText: null });
     }
@@ -121,14 +122,14 @@ export default function Settings() {
 
         <Section title={t('settings.chanting')} c={c}>
           <SheetRow
-            icon={{ set: 'mci', name: settings.haptics ? 'vibrate' : 'vibrate-off' }}
+            icon={{ set: 'mi', name: 'vibration' }}
             label={t('settings.haptics')}
             detail={t('settings.hapticsD')}
             value={settings.haptics}
             onValueChange={(v) => updateSettings({ haptics: v })}
           />
           <SheetRow
-            icon={{ set: 'mci', name: 'screen-rotation' }}
+            icon={{ set: 'mi', name: 'screen-rotation' }}
             label={t('settings.shake')}
             detail={t('settings.shakeD')}
             value={settings.shake}

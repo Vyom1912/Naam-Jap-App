@@ -163,11 +163,11 @@ function Slot({
 
   return (
     <View style={{ height, overflow: 'hidden', justifyContent: 'center' }}>
-      <Text style={[textStyle, { opacity: 0 }]}>{sizer}</Text>
+      <Text allowFontScaling={false} style={[textStyle, { opacity: 0 }]}>{sizer}</Text>
       {s.prev !== null && s.n > 0 && (
-        <Animated.Text style={[textStyle, styles.abs, outgoing]}>{s.prev}</Animated.Text>
+        <Animated.Text allowFontScaling={false} style={[textStyle, styles.abs, outgoing]}>{s.prev}</Animated.Text>
       )}
-      <Animated.Text style={[textStyle, styles.abs, s.n > 0 ? incoming : null]}>{s.char}</Animated.Text>
+      <Animated.Text allowFontScaling={false} style={[textStyle, styles.abs, s.n > 0 ? incoming : null]}>{s.char}</Animated.Text>
     </View>
   );
 }
