@@ -3,6 +3,10 @@
 An offline chanting counter for Android and iOS: names of the Lord, mantras, stotras and shlokas.
 Built with Expo SDK 58 (React Native + TypeScript). All data stays on the device.
 
+## Download
+
+**Android:** [Download the latest APK](https://github.com/Vyom1912/Naam-Jap-App/releases/latest). Open the file on your phone and allow "Install unknown apps" if asked.
+
 ## Features
 
 - Clean dark, Material-style UI: counter list with −1 / +1 on each card, swipe a card left for Reset / Edit / Delete

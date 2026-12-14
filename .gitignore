@@ -39,3 +39,8 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# AI coding assistant files (local only)
+.claude/
+AGENTS.md
+CLAUDE.md
